@@ -1,0 +1,159 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "SqlServerSource",
+            "sqlReaderQuery": "SELECT t.TABLE_SCHEMA AS schema_name,\n       t.TABLE_NAME   AS table_name,\n       CAST('SELECT ' AS nvarchar(max)) +\n       STRING_AGG(CAST(\n           CASE WHEN c.DATA_TYPE IN ('geography','geometry','hierarchyid')\n                THEN 'CAST([' + c.COLUMN_NAME + '] AS nvarchar(max)) AS [' + c.COLUMN_NAME + ']'\n                ELSE '[' + c.COLUMN_NAME + ']' END AS nvarchar(max)), ', ')\n           WITHIN GROUP (ORDER BY c.ORDINAL_POSITION)\n       + ' FROM [' + t.TABLE_SCHEMA + '].[' + t.TABLE_NAME + ']' AS source_query\nFROM INFORMATION_SCHEMA.TABLES t\nJOIN INFORMATION_SCHEMA.COLUMNS c\n  ON c.TABLE_SCHEMA = t.TABLE_SCHEMA AND c.TABLE_NAME = t.TABLE_NAME\nWHERE t.TABLE_TYPE = 'BASE TABLE'\n  AND t.TABLE_SCHEMA IN ('Application','Purchasing','Sales','Warehouse')\nGROUP BY t.TABLE_SCHEMA, t.TABLE_NAME\nORDER BY t.TABLE_SCHEMA, t.TABLE_NAME;",
+            "partitionOption": "None",
+            "queryTimeout": "02:00:00"
+          },
+          "datasetSettings": {
+            "type": "SqlServerTable",
+            "typeProperties": {
+              "database": "WideWorldImporters"
+            },
+            "schema": [],
+            "externalReferences": {
+              "connection": "58edaf70-c8d6-4bc4-bbec-69e36372b0df"
+            },
+            "annotations": []
+          },
+          "firstRowOnly": false
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "lkp_tables",
+        "dependsOn": []
+      },
+      {
+        "type": "ForEach",
+        "typeProperties": {
+          "batchCount": 4,
+          "items": {
+            "value": "@activity('lkp_tables').output.value",
+            "type": "Expression"
+          },
+          "activities": [
+            {
+              "type": "Copy",
+              "typeProperties": {
+                "source": {
+                  "type": "SqlServerSource",
+                  "sqlReaderQuery": {
+                    "value": "@item().source_query",
+                    "type": "Expression"
+                  },
+                  "partitionOption": "None",
+                  "queryTimeout": "02:00:00",
+                  "additionalColumns": [
+                    {
+                      "name": "_ingested_at",
+                      "value": {
+                        "value": "@pipeline().TriggerTime",
+                        "type": "Expression"
+                      }
+                    },
+                    {
+                      "name": "_source_table",
+                      "value": {
+                        "value": "@concat(item().schema_name, '.', item().table_name)",
+                        "type": "Expression"
+                      }
+                    },
+                    {
+                      "name": "_pipeline_run_id",
+                      "value": {
+                        "value": "@pipeline().RunId",
+                        "type": "Expression"
+                      }
+                    }
+                  ],
+                  "datasetSettings": {
+                    "type": "SqlServerTable",
+                    "typeProperties": {
+                      "database": "WideWorldImporters"
+                    },
+                    "schema": [],
+                    "externalReferences": {
+                      "connection": "58edaf70-c8d6-4bc4-bbec-69e36372b0df"
+                    },
+                    "annotations": []
+                  }
+                },
+                "sink": {
+                  "type": "LakehouseTableSink",
+                  "tableActionOption": "OverwriteSchema",
+                  "applyVOrder": false,
+                  "enableTimestampNtz": false,
+                  "partitionOption": "None",
+                  "datasetSettings": {
+                    "type": "LakehouseTable",
+                    "typeProperties": {
+                      "schema": {
+                        "value": "@toLower(item().schema_name)",
+                        "type": "Expression"
+                      },
+                      "table": {
+                        "value": "@item().table_name",
+                        "type": "Expression"
+                      }
+                    },
+                    "schema": [],
+                    "linkedService": {
+                      "name": "lh_bronze",
+                      "properties": {
+                        "type": "Lakehouse",
+                        "typeProperties": {
+                          "artifactId": "585093ee-8c23-aa1c-4ce1-e962e0607a01",
+                          "workspaceId": "00000000-0000-0000-0000-000000000000",
+                          "rootFolder": "Tables"
+                        },
+                        "annotations": []
+                      }
+                    },
+                    "annotations": []
+                  }
+                },
+                "translator": {
+                  "type": "TabularTranslator",
+                  "typeConversion": true,
+                  "typeConversionSettings": {
+                    "allowDataTruncation": true,
+                    "treatBooleanAsNumber": false
+                  }
+                },
+                "enableStaging": false
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "copy_to_bronze",
+              "dependsOn": []
+            }
+          ]
+        },
+        "name": "ForEach1",
+        "dependsOn": [
+          {
+            "activity": "lkp_tables",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

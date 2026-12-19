@@ -1,11 +1,12 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
   "metadata": {
-    "type": "Lakehouse",
-    "displayName": "wh_gold"
+    "type": "Warehouse",
+    "displayName": "wh_gold",
+    "description": ""
   },
   "config": {
     "version": "2.0",
-    "logicalId": "045c9476-db14-b943-45ad-389b3ac16127"
+    "logicalId": "7434b493-5015-a00b-48de-c2af9284f5ea"
   }
 }

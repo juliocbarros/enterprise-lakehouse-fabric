@@ -20,7 +20,7 @@
 # META   }
 # META }
 
-# CELL ********************
+# PARAMETERS CELL ********************
 
 tables_json = "[]"
 run_id = "manual"
@@ -60,6 +60,8 @@ for t in json.loads(tables_json):
     rows.append((run_id, checked_at, table, expected, actual, status))
 
 result = spark.createDataFrame(rows, schema)
+if not rows:
+    raise Exception("No tables received in tables_json: check the pipeline parameters")
 spark.sql("CREATE SCHEMA IF NOT EXISTS audit")
 result.write.mode("append").saveAsTable("audit.bronze_reconciliation")
 

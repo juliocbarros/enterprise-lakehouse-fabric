@@ -6,7 +6,7 @@
         "typeProperties": {
           "source": {
             "type": "SqlServerSource",
-            "sqlReaderQuery": "SELECT t.TABLE_SCHEMA AS schema_name,\n       t.TABLE_NAME   AS table_name,\n       CAST('SELECT ' AS nvarchar(max)) +\n       STRING_AGG(CAST(\n           CASE WHEN c.DATA_TYPE IN ('geography','geometry','hierarchyid')\n                THEN 'CAST([' + c.COLUMN_NAME + '] AS nvarchar(max)) AS [' + c.COLUMN_NAME + ']'\n                ELSE '[' + c.COLUMN_NAME + ']' END AS nvarchar(max)), ', ')\n           WITHIN GROUP (ORDER BY c.ORDINAL_POSITION)\n       + ' FROM [' + t.TABLE_SCHEMA + '].[' + t.TABLE_NAME + ']' AS source_query\nFROM INFORMATION_SCHEMA.TABLES t\nJOIN INFORMATION_SCHEMA.COLUMNS c\n  ON c.TABLE_SCHEMA = t.TABLE_SCHEMA AND c.TABLE_NAME = t.TABLE_NAME\nWHERE t.TABLE_TYPE = 'BASE TABLE'\n  AND t.TABLE_SCHEMA IN ('Application','Purchasing','Sales','Warehouse')\nGROUP BY t.TABLE_SCHEMA, t.TABLE_NAME\nORDER BY t.TABLE_SCHEMA, t.TABLE_NAME;",
+            "sqlReaderQuery": "SELECT t.TABLE_SCHEMA AS schema_name,\n       t.TABLE_NAME   AS table_name,\n       CAST('SELECT ' AS nvarchar(max)) +\n       STRING_AGG(CAST(\n           CASE WHEN c.DATA_TYPE IN ('geography','geometry','hierarchyid')\n                THEN 'CAST([' + c.COLUMN_NAME + '] AS nvarchar(max)) AS [' + c.COLUMN_NAME + ']'\n                ELSE '[' + c.COLUMN_NAME + ']' END AS nvarchar(max)), ', ')\n           WITHIN GROUP (ORDER BY c.ORDINAL_POSITION)\n       + ' FROM [' + t.TABLE_SCHEMA + '].[' + t.TABLE_NAME + ']' AS source_query\n              , (SELECT SUM(p.rows) FROM sys.partitions p\n                WHERE p.object_id = OBJECT_ID(QUOTENAME(t.TABLE_SCHEMA) + '.' + QUOTENAME(t.TABLE_NAME))\n               AND p.index_id IN (0, 1)) AS source_rows\nFROM INFORMATION_SCHEMA.TABLES t\nJOIN INFORMATION_SCHEMA.COLUMNS c\n  ON c.TABLE_SCHEMA = t.TABLE_SCHEMA AND c.TABLE_NAME = t.TABLE_NAME\nWHERE t.TABLE_TYPE = 'BASE TABLE'\n  AND t.TABLE_SCHEMA IN ('Application','Purchasing','Sales','Warehouse')\nGROUP BY t.TABLE_SCHEMA, t.TABLE_NAME\nORDER BY t.TABLE_SCHEMA, t.TABLE_NAME;",
             "partitionOption": "None",
             "queryTimeout": "02:00:00"
           },
@@ -148,6 +148,45 @@
         "dependsOn": [
           {
             "activity": "lkp_tables",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "44e5f0e3-4bda-adb1-4b92-f601c7d7a98a",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "tables_json": {
+              "value": {
+                "value": "@string(activity('lkp_tables').output.value)",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "nb_reconcile",
+        "dependsOn": [
+          {
+            "activity": "ForEach1",
             "dependencyConditions": [
               "Succeeded"
             ]

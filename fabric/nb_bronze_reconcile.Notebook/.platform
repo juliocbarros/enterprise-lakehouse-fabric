@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_bronze_reconcile"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "44e5f0e3-4bda-adb1-4b92-f601c7d7a98a"
+  }
+}
